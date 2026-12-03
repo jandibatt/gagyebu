@@ -235,6 +235,8 @@ textarea.f{min-height:110px;font-size:12px;font-family:ui-monospace,monospace}
 .gcard:not(.plain){min-height:176px;display:flex;flex-direction:column}
 .gcard:not(.plain) .in{flex:1;display:flex;flex-direction:column}
 .gcard:not(.plain) .pbar{margin-top:auto}
+.nsBtn{background:color-mix(in srgb,var(--save) 14%,transparent);color:var(--save)}
+.nsBtn.undo{background:none;color:var(--sub);font-size:14px;font-weight:600}
 .gcard.plain,.gvHead.plain{background:var(--card);color:var(--ink)}
 .gcard.plain::before,.gvHead.plain::before{display:none}
 .plain .nm,.plain .pc{text-shadow:none}.plain .pc{color:var(--accent)}
@@ -494,6 +496,7 @@ textarea.f{min-height:110px;font-size:12px;font-family:ui-monospace,monospace}
   <div id="dBill"></div>
   <div class="list" id="dList"></div>
   <button class="btn soft block" id="dAdd" style="margin-top:12px">+ 이 날짜에 기록하기</button>
+  <button class="btn block nsBtn hidden" id="dNs" style="margin-top:8px"></button>
 </div>
 
 <!-- FIXED SHEET -->
@@ -1338,9 +1341,13 @@ function openDay(ds){
     b.items.sort((x,y)=>y.t.date.localeCompare(x.t.date)).map(x=>{const c=catOf(x.t),td=parse(x.t.date);return `<div class="item tap" data-tx="${x.t.id}" style="border-color:color-mix(in srgb,var(--accent) 15%,transparent)"><div class="emo" style="background:var(--card)">${c.emoji}</div><div class="t"><b>${esc(x.t.memo||c.name)}<span class="ctag">${x.n>1?`할부 ${x.i}/${x.n}`:"일시불"}</span></b><small>${td.getMonth()+1}/${td.getDate()} 사용${x.n>1?` · 원금 ${won(x.t.amount)}`:""}</small></div><div class="amt">${won(x.amt)}</div></div>`}).join("")+`</div></div>`).join("")+(bills.length&&list.length?`<div class="dsec">이 날 쓴 돈</div>`:"");
   const vrows=virt.map(x=>{const c=catOf(x.t),td=parse(x.t.date);return `<div class="item tap" data-tx="${x.t.id}"><div class="emo">${c.emoji}</div><div class="t"><b>${esc(x.t.memo||c.name)}<span class="ctag">할부 ${x.i}/${x.n}</span></b><small>${td.getMonth()+1}/${td.getDate()} 구매 · 이번 회차 예산 차감</small></div><div class="amt">-${won(x.amt)}</div></div>`}).join("");
   $("#dList").innerHTML=(list.length||vrows)?list.map(t=>txRow(t,false)).join("")+vrows:(bills.length?"":`<div class="empty">${S.noSpend.includes(ds)?"무지출 데이였어요 ✌︎":"이 날은 기록이 없어요"}</div>`);
+  const ns=S.noSpend.includes(ds),canNs=ds<=ymd(new Date())&&!S.tx.some(t=>t.date===ds&&t.type==="out");
+  $("#dNs").classList.toggle("hidden",!canNs);$("#dNs").classList.toggle("undo",ns);
+  $("#dNs").textContent=ns?"무지출 취소":"✌︎ 돈 안 쓴 날로 표시";
   open("#sDay");
 }
 $("#dAdd").onclick=()=>openAdd(null,curDay);
+$("#dNs").onclick=()=>{const ds=curDay;if(S.noSpend.includes(ds)){S.noSpend=S.noSpend.filter(d=>d!==ds);toast("무지출 표시를 뺐어요")}else{S.noSpend.push(ds);S.noSpend.sort();toast("무지출 데이로 기록했어요 ✌︎")}persist();openDay(ds)};
 $("#dPhotos").onclick=e=>{const b=e.target.closest("[data-cover]");if(!b||dayPhotos(curDay).length<2)return;S.covers[curDay]=b.dataset.cover;persist();openDay(curDay);toast("달력 대표사진으로 정했어요 ★")};
 
 /* categories */
@@ -1610,6 +1617,7 @@ function chEval(c){
 let chPastOpen=false,chJust=null;
 function renderChallenges(){
   let changed=false;
+  S.challenges.forEach(c=>{if(c.result==="fail"&&chEval(c).st!=="fail"){delete c.result;delete c.doneAt;changed=true}});
   S.challenges.forEach(c=>{if(c.result)return;const r=chEval(c);if(r.st!=="run"){c.result=r.st;c.doneAt=ymd(new Date());changed=true;if(r.st==="ok")chJust=c}});
   if(changed){S.updatedAt=Date.now();clearTimeout(saveTimer);saveTimer=setTimeout(saveNow,300);if(chJust){toast("🏅 챌린지 성공! 배지를 받았어요");chJust=null}}
   const act=S.challenges.filter(c=>!c.result),past=S.challenges.filter(c=>c.result).sort((a,b)=>(b.doneAt||"").localeCompare(a.doneAt||""));
